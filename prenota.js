@@ -379,7 +379,23 @@
           p_consenso_promozionale: document.getElementById('checkPromozionale').checked
         };
 
-        const res = await callSupabaseRpc('book_slot', payload);
+        let res;
+        try {
+          const cleanUrl = SUPABASE_URL.replace(/\/+$/, '');
+          const response = await fetch(cleanUrl + '/functions/v1/book-wellness-slot', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': SUPABASE_ANON_KEY,
+              'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+            },
+            body: JSON.stringify(payload)
+          });
+          res = await response.json();
+          if (!response.ok && res?.success !== false) res = { success: false, message: 'Errore durante la prenotazione (HTTP ' + response.status + ').' };
+        } catch (error) {
+          res = { success: false, message: 'Impossibile raggiungere il servizio di prenotazione: ' + (error?.message || 'errore di rete') };
+        }
 
         if (!res || !res.success) {
           showAlert(res?.message || 'Errore durante la prenotazione. Riprova.', true);
@@ -402,6 +418,7 @@
           <p style="margin-bottom:6px"><strong>Recapito:</strong> ${payload.p_telefono} — ${payload.p_email}</p>
           <p style="margin-bottom:6px"><strong>Tariffa calcolata:</strong> € ${Number(res.details.tariffa).toFixed(2)} (${payload.p_is_iscritto ? 'Iscritto' : 'Non iscritto'})</p>
           <p style="margin-bottom:0"><strong>Stato Pagamento:</strong> <span style="color:var(--danger)">${res.details.stato_pagamento || 'Da pagare'}</span> (Saldabile in sede)</p>
+          ${res.email_sent ? '<p style="margin-top:10px;color:var(--success)"><strong>Conferma inviata via email.</strong></p>' : '<p style="margin-top:10px;color:var(--danger)">Prenotazione registrata, ma non è stato possibile inviare l’email di conferma. Contatta il centro per assistenza.</p>'}
         `;
       };
     }
